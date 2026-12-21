@@ -24,13 +24,20 @@ The workflow is in [`.github/workflows/compare.yml`](.github/workflows/compare.y
 
 `report.mjs` asks the database for the orders of 150 customers, one customer at a time. `candidate/report.mjs` gets the same report with one query.
 
-Open a pull request that replaces the first with the second:
+Two pull requests in this repository show both outcomes:
+
+| Pull request | Before | After | Speedup | Check |
+|---|---:|---:|---:|---|
+| [#1: one query, same report](https://github.com/EL4CTEO/fast-anything-neon-example/pull/1) | 2,351 ms | 202 ms | 11.62× (95% interval 10.26× to 12.87×) | Passes |
+| [#2: one query, refunded orders counted too](https://github.com/EL4CTEO/fast-anything-neon-example/pull/2) | | | | Fails: the output differs |
+
+Measured on 21 December 2026 with a Neon project in AWS US East 2 and a GitHub-hosted runner. The gain is this large because the old report waits for the network 151 times.
+
+To try it in your copy, open a pull request after this change:
 
 ```sh
 cp candidate/report.mjs report.mjs
 ```
-
-To see the check fail, remove `AND o.status = 'paid'` from the new query. It stays fast, but refunded orders are counted too, so the output changes.
 
 ## Run it on your computer
 
