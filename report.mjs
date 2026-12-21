@@ -1,20 +1,15 @@
 import { connect } from './database.mjs';
 
-/** Revenue per customer, highest first. Asks the database once for every customer. */
+/** Revenue per customer, highest first. The database adds up the orders in one query. */
 async function revenue(client) {
-  const { rows: customers } = await client.query(
-    'SELECT id, name FROM shop_example.customers ORDER BY id',
-  );
-  const report = [];
-  for (const { id, name } of customers) {
-    const { rows: orders } = await client.query(
-      "SELECT total_cents FROM shop_example.orders WHERE customer_id = $1 AND status = 'paid'",
-      [id],
-    );
-    const cents = orders.reduce((sum, order) => sum + order.total_cents, 0);
-    report.push({ id, name, orders: orders.length, cents });
-  }
-  return report.sort((a, b) => b.cents - a.cents || a.id - b.id);
+  const { rows } = await client.query(`
+    SELECT c.id, c.name, count(o.id)::integer AS orders, coalesce(sum(o.total_cents), 0)::integer AS cents
+    FROM shop_example.customers c
+    LEFT JOIN shop_example.orders o ON o.customer_id = c.id
+    GROUP BY c.id, c.name
+    ORDER BY cents DESC, c.id
+  `);
+  return rows;
 }
 
 const client = await connect({ readOnly: true });
