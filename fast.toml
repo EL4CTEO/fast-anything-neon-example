@@ -1,0 +1,11 @@
+[[workload]]
+name = "report"
+run = ["node", "report.mjs"]
+warmup = 1
+timeout = "60s"
+
+[proof]
+runs = 7
+max_runs = 21
+min_gain = "10%"
+max_memory_growth = "30%"

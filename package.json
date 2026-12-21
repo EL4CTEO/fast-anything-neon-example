@@ -1,0 +1,13 @@
+{
+  "name": "fast-anything-neon-example",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "seed": "node seed.mjs",
+    "report": "node report.mjs",
+    "compare": "node compare.mjs"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

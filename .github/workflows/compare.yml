@@ -1,0 +1,56 @@
+name: Compare report
+
+on:
+  pull_request:
+    paths: ["*.mjs", "*.toml", "*.json", ".github/workflows/compare.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-${{ github.event.number }}
+  cancel-in-progress: false
+
+env:
+  BRANCH: fast-anything/pr-${{ github.event.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  compare:
+    # Pull requests from forks get no secrets, so they are skipped. So are repositories without Neon.
+    if: vars.NEON_PROJECT_ID != '' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm install -g @el4cteo/fast-anything@3.2.0
+      # The checkout is the merge commit. Its first parent is the target branch.
+      - run: git show HEAD^1:./report.mjs > "$RUNNER_TEMP/base.mjs"
+      - run: echo "at=$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+        id: expiry
+      - name: Create a Neon branch
+        id: branch
+        uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch_name: ${{ env.BRANCH }}
+          # Neon deletes the branch by itself if the last step never runs.
+          expires_at: ${{ steps.expiry.outputs.at }}
+      - name: Compare both versions on that branch
+        env:
+          DATABASE_URL: ${{ steps.branch.outputs.db_url }}
+        run: node compare.mjs --base "$RUNNER_TEMP/base.mjs" --candidate report.mjs
+      - name: Delete the Neon branch
+        if: always() && steps.branch.outcome == 'success'
+        uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch: ${{ env.BRANCH }}
